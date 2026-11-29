@@ -11,8 +11,11 @@ import {
   listAssessmentSchedulesFromDb,
 } from '@/services/assessment-schedule-service';
 import { createAdminDb, listAdminTopics } from '@/services/admin-question-service';
-import { participantScopeForAdmin, topicMatchesAdminScope } from '@/lib/admin-scope';
+import { participantScopeForAdmin, sessionClassIds, topicMatchesAdminScope } from '@/lib/admin-scope';
 import { listUsers } from '@/services/user-service';
+import { createReportDb } from '@/services/report-service';
+import { listGradingQueue } from '@/services/grading-service';
+import { buildScheduleOverview, countAttemptsByTopic } from '@/services/schedule-overview-service';
 
 const updateScheduleSchema = z.object({
   start_at: z
@@ -43,6 +46,7 @@ function parseId(value: string) {
 export function adminScheduleRoutes(pool: Pool) {
   const db = createAssessmentScheduleDb(pool);
   const adminDb = createAdminDb(pool);
+  const reportDb = createReportDb(pool);
   const app = new Hono();
 
   app.get('/', async (c) => {
@@ -51,6 +55,33 @@ export function adminScheduleRoutes(pool: Pool) {
     if (!session || session.role === 'admin') return c.json({ schedules });
     const allowedIds = new Set((await listAdminTopics(adminDb)).filter((topic) => topicMatchesAdminScope(session, topic)).map((topic) => topic.id));
     return c.json({ schedules: schedules.filter((schedule) => allowedIds.has(schedule.topic_id)) });
+  });
+
+  // Ringkasan "Jadwal terbuka + Perlu perhatian" untuk bagian atas
+  // halaman Jadwal. Lingkup editor persis seperti GET / di atas (topik
+  // dalam cakupan akun), sedangkan angka antrean penilaian mengikuti
+  // saringan antrean penilaian yang sama dengan /api/admin/grading
+  // agar angka di panel selalu sama dengan isi antreannya.
+  app.get('/overview', async (c) => {
+    const session = c.get('adminSession');
+    const allSchedules = await listAssessmentSchedulesFromDb(db);
+    let schedules = allSchedules;
+    if (session && session.role !== 'admin') {
+      const allowedIds = new Set((await listAdminTopics(adminDb)).filter((topic) => topicMatchesAdminScope(session, topic)).map((topic) => topic.id));
+      schedules = allSchedules.filter((schedule) => allowedIds.has(schedule.topic_id));
+    }
+    const topicIds = schedules
+      .map((schedule) => schedule.topic_id)
+      .filter((topicId): topicId is number => typeof topicId === 'number');
+    const attemptCounts = await countAttemptsByTopic(reportDb, topicIds);
+    const gradingQueue = await listGradingQueue(
+      reportDb,
+      session?.role === 'editor'
+        ? { scope_subject_id: session.subject_id ?? undefined, scope_class_ids: sessionClassIds(session), scope_owner_username: session.username }
+        : {},
+    );
+    const overview = buildScheduleOverview({ schedules, attemptCounts, gradingQueue }, new Date());
+    return c.json({ overview });
   });
 
   app.put('/:topicId', async (c) => {

@@ -204,6 +204,14 @@
               <span class="schedule-status open">{{ scheduleRows.length }} topik</span>
             </div>
 
+            <ScheduleOverviewPanel
+              v-if="scheduleOverview"
+              :overview="scheduleOverview"
+              @open-monitoring="openMonitoringForTopic"
+              @open-schedule="openScheduleForTopic"
+              @open-grading="selectSection('grading')"
+            />
+
             <div :class="['schedule-layout', { 'schedule-layout-editor': isEditorSession }]">
               <div v-if="isEditorSession" class="schedule-actions-bar">
                 <button class="primary-btn schedule-new-button" type="button" @click="startNewSchedule">＋ Jadwal baru</button>
@@ -554,6 +562,7 @@ import QuestionMediaGallery from '@/components/QuestionMediaGallery.vue';
 import CurriculumPanel from '@/components/CurriculumPanel.vue';
 import ReportsPanel from '@/components/ReportsPanel.vue';
 import GradingPanel from '@/components/GradingPanel.vue';
+import ScheduleOverviewPanel from '@/components/ScheduleOverviewPanel.vue';
 import RuasSelect from '@/components/RuasSelect.vue';
 import UsersPanel from '@/components/UsersPanel.vue';
 import TeacherRequestsPanel from '@/components/TeacherRequestsPanel.vue';
@@ -573,6 +582,7 @@ import {
   fetchAdminQuestions,
   fetchAdminParticipantCount,
   fetchAdminSchedule,
+  fetchAdminScheduleOverview,
   fetchAdminTopics,
   fetchAdminUsers,
   fetchAdminCurriculum,
@@ -584,7 +594,7 @@ import {
   updateAdminQuestion,
   updateAdminSchedule,
 } from '@/api/client';
-import type { AdminQuestionInput, AdminQuestionListItem, AdminTopic, AdminUser, AssessmentSchedule, CurriculumData, ImportSummary, QuestionMedia } from '@/types';
+import type { AdminQuestionInput, AdminQuestionListItem, AdminTopic, AdminUser, AssessmentSchedule, CurriculumData, ImportSummary, QuestionMedia, ScheduleOverview } from '@/types';
 import type { AdminSession } from '@/types';
 import { connectAdminRealtime, dispatchAdminRealtimeEvent, type AdminRealtimeEvent, type AdminRealtimeStatus } from '@/lib/admin-realtime';
 import { extractFieldErrors } from '@/lib/field-errors';
@@ -594,6 +604,7 @@ import { buildAdminRouteQuery, parseAdminRouteQuery } from '@/lib/admin-route-st
 import { saveAuthReturnDestination } from '@/lib/auth-redirect';
 import { sectionForTeacherStep, TEACHER_STEPS, teacherStepForSection, teacherStepForWorkspace, type TeacherStepId } from '@/lib/teacher-wizard';
 import { readStoredQuestionTopic, resolveQuestionTopicFilter, storeQuestionTopic } from '@/lib/question-topic-context';
+import { storeReportContext } from '@/lib/report-context';
 
 const router = useRouter();
 const route = useRoute();
@@ -741,6 +752,7 @@ const scheduleEnabled = ref(true);
 const scheduleNotes = ref('');
 const scheduleTopicId = ref<number | null>(null);
 const scheduleRows = ref<AssessmentSchedule[]>([]);
+const scheduleOverview = ref<ScheduleOverview | null>(null);
 const scheduleAccessMode = ref<'class' | 'individual'>('class');
 const scheduleParticipantIds = ref<number[]>([]);
 const scheduleParticipants = ref<AdminUser[]>([]);
@@ -1280,6 +1292,28 @@ async function refreshSchedules() {
   } catch {
     // Keep the current schedule visible if a transient refresh fails.
   }
+  void refreshScheduleOverview();
+}
+
+// Panel ringkasan Jadwal terbuka bersifat tambahan: kegagalan memuatnya
+// tidak boleh mengganggu halaman Jadwal — panel cukup tidak diperbarui.
+async function refreshScheduleOverview() {
+  try {
+    scheduleOverview.value = await fetchAdminScheduleOverview();
+  } catch {
+    // Keep the current overview visible if a transient refresh fails.
+  }
+}
+
+// Tombol Monitoring pada panel Jadwal terbuka: pindah ke Laporan dengan
+// topik itu sebagai konteks tersimpan — mekanisme pemulihan konteks
+// laporan guru yang sama seperti kunjungan biasa. Untuk sesi admin
+// penuh, Laporan tidak memulihkan konteks tersimpan, jadi tombol ini
+// mendarat di Laporan tanpa lingkup (tetap tampilan pantauan terdekat).
+function openMonitoringForTopic(topicId: number) {
+  const usernameForKey = adminSession.value?.username;
+  if (usernameForKey) storeReportContext(usernameForKey, { topic_id: topicId });
+  selectSection('reports');
 }
 
 async function handleRealtimeEvent(event: AdminRealtimeEvent) {
@@ -1327,6 +1361,9 @@ function goToQuestionPage(page: number) {
 
 async function loadData() {
   try {
+    // Panel ringkasan jadwal dimuat terpisah dan tidak ditunggu: ia
+    // pelengkap halaman Jadwal, bukan syarat masuk ruang kerja.
+    void refreshScheduleOverview();
     const [questionRows, topicRows, schedules, curriculumData, participantTotal, userRows] = await Promise.all([
       fetchAdminQuestions(),
       fetchAdminTopics(),
@@ -1505,6 +1542,7 @@ async function saveSchedule() {
   try {
     await updateAdminSchedule(scheduleTopicId.value, { start_at: startAt, end_at: endAt, enabled: scheduleEnabled.value, access_mode: scheduleAccessMode.value, participant_ids: scheduleParticipantIds.value, notes: scheduleNotes.value || null });
     scheduleRows.value = await fetchAdminSchedule();
+    void refreshScheduleOverview();
     loadScheduleDraft(scheduleRows.value.find((row) => row.topic_id === scheduleTopicId.value) ?? null);
     scheduleMessageType.value = 'success';
     scheduleMessage.value = startAt ? 'Jadwal topik berhasil disimpan.' : 'Topik dibuka segera.';

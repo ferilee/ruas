@@ -80,6 +80,43 @@ export interface AssessmentSchedule {
   updated_at?: string;
 }
 
+export interface ScheduleOverviewOpenSchedule {
+  topic_id: number;
+  topic_label: string | null;
+  subject_label: string | null;
+  end_at: string | null;
+  ends_in_seconds: number | null;
+  in_progress: number;
+  completed: number;
+}
+
+export type ScheduleOverviewAttentionKind =
+  | 'ended_still_open'
+  | 'grading_overdue'
+  | 'open_no_attempts'
+  | 'not_activated';
+
+export interface ScheduleOverviewAttention {
+  kind: ScheduleOverviewAttentionKind;
+  topic_id: number;
+  topic_label: string | null;
+  start_at: string | null;
+  end_at: string | null;
+  attempt_count?: number;
+  pending_answer_count?: number;
+  oldest_completed_at?: string | null;
+}
+
+export interface ScheduleOverview {
+  summary: {
+    open_count: number;
+    active_participants: number;
+    pending_grading_attempts: number;
+  };
+  attention: ScheduleOverviewAttention[];
+  open_schedules: ScheduleOverviewOpenSchedule[];
+}
+
 export interface ParticipantProfile {
   username: string;
   participant_code: string;

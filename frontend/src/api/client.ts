@@ -15,6 +15,7 @@ import type {
   FeedbackEntry,
   PublicTestimonial,
   AssessmentSchedule,
+  ScheduleOverview,
   AttemptQuestion,
   CurriculumData,
   CurriculumImportSummary,
@@ -564,6 +565,11 @@ export async function deleteAdminSubject(id: number): Promise<void> {
 export async function fetchAdminSchedule(): Promise<AssessmentSchedule[]> {
   const data = await adminRequest<{ schedules: AssessmentSchedule[] }>('/admin/schedule');
   return data.schedules;
+}
+
+export async function fetchAdminScheduleOverview(): Promise<ScheduleOverview> {
+  const data = await adminRequest<{ overview: ScheduleOverview }>('/admin/schedule/overview');
+  return data.overview;
 }
 
 export async function fetchAdminReport(filters: AdminReportFilters): Promise<AdminReportData> {
