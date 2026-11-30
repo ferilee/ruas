@@ -117,6 +117,8 @@ describe('adminUserRoutes teacher class mapping (class_ids)', () => {
     // class_id tunggal lama disinkronkan ke kelas pertama.
     const userInsert = inserted.find((entry) => entry.table === users);
     expect((userInsert?.values as { class_id: number | null }).class_id).toBe(3);
+    // Akun baru tidak lagi dipaksa mengganti sandi pada login pertama.
+    expect((userInsert?.values as { must_change_password: number }).must_change_password).toBe(0);
   });
 
   it('rejects class_ids containing an unknown class without writing anything', async () => {

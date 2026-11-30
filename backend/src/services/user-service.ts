@@ -161,7 +161,9 @@ export async function createUser(db: UserDb, input: UserInput, createdBy: string
     role: input.role,
     active: input.active ? 1 : 0,
     is_demo: input.is_demo ? 1 : 0,
-    must_change_password: input.is_demo ? 0 : 1,
+    // Sandi tidak lagi dipaksa diganti: akun langsung dapat dipakai dengan
+    // sandi awalnya; ganti sandi tersedia sebagai fasilitas sukarela.
+    must_change_password: 0,
     created_by: createdBy,
   });
   return findUserById(db, Number(result.insertId));
@@ -177,7 +179,6 @@ export async function updateUser(db: UserDb, id: number, input: UserInput) {
     role: UserRole;
     active: number;
     is_demo: number;
-    must_change_password?: number;
     password_hash?: string;
     updated_at: Date;
   } = {
@@ -190,10 +191,10 @@ export async function updateUser(db: UserDb, id: number, input: UserInput) {
     is_demo: input.is_demo ? 1 : 0,
     updated_at: new Date(),
   };
-  if (input.is_demo) values.must_change_password = 0;
+  // Mengganti sandi oleh admin tidak lagi menyalakan kewajiban ganti sandi:
+  // kolom must_change_password dibiarkan apa adanya (dan tidak lagi ditegakkan).
   if (input.password) {
     values.password_hash = hashPassword(input.password);
-    values.must_change_password = input.is_demo ? 0 : 1;
   }
 
   await db.update(users).set(values).where(eq(users.id, id));
@@ -212,7 +213,9 @@ export async function resetUserPassword(db: UserDb, id: number) {
   const temporaryPassword = generateTemporaryPassword();
   await db.update(users).set({
     password_hash: hashPassword(temporaryPassword),
-    must_change_password: 1,
+    // Sandi sementara dari reset tetap disampaikan ke pemilik akun, tetapi
+    // tidak lagi memaksa ganti sandi pada login berikutnya.
+    must_change_password: 0,
     updated_at: new Date(),
   }).where(eq(users.id, id));
 

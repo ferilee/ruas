@@ -95,7 +95,9 @@ export async function reviewTeacherAccessRequest(
       role: 'editor',
       active: 1,
       is_demo: 0,
-      must_change_password: 1,
+      // Akun guru hasil persetujuan langsung dapat dipakai dengan sandi yang
+      // dipilih saat pengajuan; tidak ada kewajiban mengganti sandi.
+      must_change_password: 0,
       created_by: reviewedBy,
     });
     await tx.update(teacherAccessRequests).set({

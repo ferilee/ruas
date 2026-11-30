@@ -45,9 +45,6 @@ export function adminAuthRoutes(validPassword: string, pool: Pool) {
     if (!user || (user.role !== 'admin' && user.role !== 'editor')) {
       return c.json({ error: 'unauthorized', message: 'Akun ini tidak memiliki akses editor.' }, 403);
     }
-    if (user.must_change_password && !user.is_demo) {
-      return c.json({ error: 'password_change_required', message: 'Ganti sandi awal terlebih dahulu melalui halaman login utama (/auth), lalu masuk kembali sebagai Admin/Guru.' }, 403);
-    }
     if (!user.active) {
       return c.json({ error: 'unauthorized', message: 'Akun ini sedang nonaktif.' }, 403);
     }
