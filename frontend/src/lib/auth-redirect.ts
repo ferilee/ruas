@@ -1,7 +1,6 @@
 // Tujuan kembali setelah login utama: halaman yang memantul ke /auth
 // (mis. /admin tanpa sesi) menyimpan tujuannya di sini, lalu AuthView
-// mengembalikannya sesudah login berhasil. Pola yang sama dengan
-// 'ruas_after_password_change', khusus untuk alur login biasa.
+// mengembalikannya sesudah login berhasil.
 export const AUTH_RETURN_DESTINATION_KEY = 'ruas_after_login_redirect';
 
 // Hanya path internal yang aman: diawali satu '/' (bukan '//' yang bisa

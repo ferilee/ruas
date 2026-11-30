@@ -106,9 +106,6 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({ message: 'Gagal memuat data.' }));
-    if (res.status === 403 && body.error === 'password_change_required' && window.location.pathname !== '/change-password') {
-      window.location.href = '/change-password';
-    }
     const error = new Error(body.message || `HTTP ${res.status}`) as Error & { code?: string; details?: Record<string, unknown>; fields?: Record<string, string> };
     error.code = body.error;
     error.details = body;
@@ -293,12 +290,11 @@ export async function fetchAdminAuthStatus(): Promise<{ enabled: boolean; sessio
 
 // Hasil jembatan sesi (RUAS-004): sesi utama ditukar menjadi sesi ruang
 // kerja. Status kegagalan dibedakan supaya AdminView bisa memilih antara
-// memantul ke form login utama, menampilkan pemberitahuan tanpa akses,
-// atau mengarahkan ke alur ganti sandi — tanpa formulir login kedua.
+// memantul ke form login utama atau menampilkan pemberitahuan tanpa akses
+// — tanpa formulir login kedua.
 export type AdminSessionBridgeResult =
   | { status: 'ok'; session: AdminSession }
   | { status: 'no-main-session' }
-  | { status: 'password-change-required'; message: string }
   | { status: 'no-access'; message: string }
   | { status: 'error'; message: string };
 
@@ -320,9 +316,6 @@ export async function adminLoginFromSession(): Promise<AdminSessionBridgeResult>
     return { status: 'ok', session: data.session };
   }
   const body = await res.json().catch(() => ({})) as { error?: string; message?: string };
-  if (body.error === 'password_change_required') {
-    return { status: 'password-change-required', message: body.message || 'Ganti sandi awal terlebih dahulu melalui halaman login utama.' };
-  }
   if (res.status === 401) return { status: 'no-main-session' };
   return { status: 'no-access', message: body.message || 'Akun ini tidak memiliki akses editor.' };
 }

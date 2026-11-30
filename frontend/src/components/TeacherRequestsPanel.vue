@@ -11,7 +11,7 @@
         <button type="button" class="secondary-btn" :disabled="loading" @click="loadRequests">Muat ulang</button>
       </div>
     </div>
-    <p class="request-hint">Saat disetujui, akun dibuat sebagai Editor dan wajib mengganti sandi awal pada login pertama.</p>
+    <p class="request-hint">Saat disetujui, akun dibuat sebagai Editor dan langsung dapat dipakai masuk dengan username dan sandi yang dipilih saat pengajuan. Sandi dapat diganti kapan saja secara sukarela lewat menu Ganti Sandi.</p>
     <p v-if="errorMessage" class="error-text" role="alert">{{ errorMessage }}</p>
     <p v-if="successMessage" class="success-text" role="status">{{ successMessage }}</p>
     <div v-if="loading" class="requests-empty">Memuat pengajuan...</div>

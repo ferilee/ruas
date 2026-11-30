@@ -56,11 +56,13 @@ describe('adminLoginFromSession', () => {
     expect(sessionStorage.getItem('admin_token')).toBeNull();
   });
 
-  it('maps password_change_required so the view can route to the main form', async () => {
+  it('maps other 403 failures to no-access with the server message', async () => {
+    // Tidak ada lagi status khusus ganti sandi pada jembatan: server tidak
+    // pernah menolak sesi karena kewajiban ganti sandi.
     sessionStorage.setItem('auth_token', 'token-utama');
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(403, { error: 'password_change_required', message: 'Ganti sandi awal terlebih dahulu.' })));
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(403, { error: 'unauthorized', message: 'Akun ini sedang nonaktif.' })));
 
-    await expect(adminLoginFromSession()).resolves.toEqual({ status: 'password-change-required', message: 'Ganti sandi awal terlebih dahulu.' });
+    await expect(adminLoginFromSession()).resolves.toEqual({ status: 'no-access', message: 'Akun ini sedang nonaktif.' });
   });
 
   it('maps participant accounts to no-access with the server message', async () => {

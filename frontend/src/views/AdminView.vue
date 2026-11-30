@@ -97,6 +97,7 @@
             <div class="admin-header-actions">
               <span :class="['realtime-indicator', `realtime-${realtimeStatus}`]" :title="realtimeStatusLabel"><i></i>{{ realtimeStatusLabel }}</span>
               <span v-if="adminSession" class="session-identity" :title="`Masuk sebagai ${adminSession.display_name}`">{{ adminSession.display_name }} · {{ adminSession.role === 'admin' ? 'Admin' : 'Guru' }}</span>
+              <router-link to="/change-password" class="secondary-btn editor-logout-btn">Ganti Sandi</router-link>
               <button class="secondary-btn editor-logout-btn" type="button" @click="goHome">Kembali ke beranda</button>
               <button class="secondary-btn editor-logout-btn" type="button" aria-label="Keluar dari akun" @click="logout">Keluar</button>
             </div>
@@ -1815,10 +1816,8 @@ onMounted(async () => {
           accessDenied.value = true;
           accessDeniedMessage.value = bridge.message;
         } else {
-          // 'no-main-session' | 'password-change-required' | 'error':
-          // masuk (atau ganti sandi wajib) lewat form login utama, lalu
-          // kembali ke halaman ini. Untuk password-change-required, alur
-          // utama meneruskan ke /admin lewat pola ruas_after_password_change.
+          // 'no-main-session' | 'error': masuk lewat form login utama,
+          // lalu kembali ke halaman ini.
           redirectingToAuth = true;
           saveAuthReturnDestination(route.fullPath);
           await router.replace('/auth');
@@ -1897,6 +1896,7 @@ onUnmounted(() => {
 .admin-header, .toolbar, .panel-heading, .import-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .admin-header-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .editor-logout-btn { position: relative; z-index: 1; white-space: nowrap; }
+.admin-header-actions a.secondary-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .session-identity { padding: 7px 11px; border: 1px solid #dce7f4; border-radius: 99px; color: #365678; background: #f2f7fd; font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .realtime-indicator { display: inline-flex; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 999px; color: #607693; background: #edf3f9; font-size: .7rem; font-weight: 800; white-space: nowrap; }
 .realtime-indicator i { width: 7px; height: 7px; border-radius: 50%; background: #8b9bae; }

@@ -71,4 +71,16 @@ describe('ProfileView', () => {
     expect(wrapper.find('.profile-error').text()).toContain('Mata pelajaran belum ditetapkan');
     expect(saveParticipantProfile).not.toHaveBeenCalled();
   });
+
+  it('menyediakan pintu sukarela Ganti Sandi menuju /change-password', async () => {
+    fetchParticipantProfile.mockResolvedValue(profile());
+
+    const wrapper = mount(ProfileView);
+    await vi.waitFor(() => expect(wrapper.find('.profile-submit').attributes('disabled')).toBeUndefined());
+
+    const link = wrapper.find('router-link.change-password-link');
+    expect(link.exists()).toBe(true);
+    expect(link.attributes('to')).toBe('/change-password');
+    expect(link.text()).toContain('Ganti Sandi');
+  });
 });

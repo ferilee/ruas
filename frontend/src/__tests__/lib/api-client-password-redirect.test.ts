@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchParticipantProfile } from '@/api/client';
 
-// Regresi bootloop /change-password: request() dulu selalu menjalankan
-// window.location.href = '/change-password' pada 403 password_change_required,
-// termasuk saat halaman aktif memang sudah /change-password. App.vue memanggil
-// profil pada setiap mount, jadi halaman itu memuat ulang dirinya tanpa henti.
+// Dulu request() memaksa window.location.href = '/change-password' pada
+// 403 password_change_required (dan sempat menimbulkan bootloop di halaman
+// itu sendiri). Kewajiban ganti sandi kini dicabut dari server maupun
+// klien: galat 403 apa pun hanya terlempar sebagai error biasa, tanpa
+// navigasi paksa ke mana pun.
 
 type LocationStub = {
   pathname: string;
@@ -48,21 +49,21 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-describe('request() — pengalihan password_change_required', () => {
-  it('tidak menavigasi bila sudah di /change-password, error tetap terlempar', async () => {
-    const location = stubLocation('/change-password');
+describe('request() — tanpa pengalihan paksa ganti sandi', () => {
+  it('403 password_change_required dari halaman mana pun tidak lagi menavigasi, error tetap terlempar', async () => {
+    const location = stubLocation('/');
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(403, { error: 'password_change_required', message: 'Silakan ubah sandi terlebih dahulu.' })));
 
     await expect(fetchParticipantProfile()).rejects.toMatchObject({ code: 'password_change_required' });
     expect(location.hrefAssignments).toEqual([]);
   });
 
-  it('tetap menavigasi ke /change-password dari halaman lain', async () => {
-    const location = stubLocation('/');
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(403, { error: 'password_change_required', message: 'Silakan ubah sandi terlebih dahulu.' })));
+  it('403 lain juga tidak menavigasi dan terlempar sebagai error berkode', async () => {
+    const location = stubLocation('/change-password');
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(403, { error: 'forbidden', message: 'Akses ditolak.' })));
 
-    await expect(fetchParticipantProfile()).rejects.toMatchObject({ code: 'password_change_required' });
-    expect(location.hrefAssignments).toEqual(['/change-password']);
+    await expect(fetchParticipantProfile()).rejects.toMatchObject({ code: 'forbidden' });
+    expect(location.hrefAssignments).toEqual([]);
   });
 
   it('respons sukses mengembalikan data seperti biasa tanpa navigasi', async () => {

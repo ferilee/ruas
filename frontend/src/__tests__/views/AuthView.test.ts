@@ -118,14 +118,15 @@ describe('AuthView tujuan kembali sesudah login', () => {
     expect(push).toHaveBeenCalledWith('/admin?section=users');
   });
 
-  it('meneruskan tujuan tersimpan ke alur ganti sandi wajib untuk guru/admin', async () => {
+  it('tidak lagi mengalihkan ke ganti sandi walau respons login membawa must_change_password', async () => {
     saveAuthReturnDestination('/admin?section=users');
     loginResponseBody = { token: 'token-utama', role: 'editor', must_change_password: true };
 
     await mountAndLogin();
 
-    expect(sessionStorage.getItem('ruas_after_password_change')).toBe('/admin?section=users');
-    expect(push).toHaveBeenCalledWith('/change-password');
+    expect(push).toHaveBeenCalledWith('/admin?section=users');
+    expect(push).not.toHaveBeenCalledWith('/change-password');
+    expect(sessionStorage.getItem('ruas_after_password_change')).toBeNull();
   });
 
   it('tidak lagi menampilkan tautan Akses Editor pada kartu login', async () => {
@@ -175,14 +176,23 @@ describe('AuthView pendaratan guru/editor sesudah login', () => {
     expect(push).toHaveBeenCalledWith('/profile');
   });
 
-  it('wajib ganti sandi tetap didahulukan atas pendaratan /admin untuk editor', async () => {
+  it('editor dengan bendera lama must_change_password tetap langsung ke /admin, bukan /change-password', async () => {
     loginResponseBody = { token: 'token-utama', role: 'editor', must_change_password: true };
 
     await mountAndLogin();
 
-    expect(sessionStorage.getItem('ruas_after_password_change')).toBe('/admin');
-    expect(push).toHaveBeenCalledWith('/change-password');
-    expect(push).not.toHaveBeenCalledWith('/admin');
+    expect(push).toHaveBeenCalledWith('/admin');
+    expect(push).not.toHaveBeenCalledWith('/change-password');
+    expect(sessionStorage.getItem('ruas_after_password_change')).toBeNull();
     expect(fetchParticipantProfile).not.toHaveBeenCalled();
+  });
+
+  it('murid dengan bendera lama must_change_password tetap memakai pendaratan profil biasa', async () => {
+    loginResponseBody = { token: 'token-utama', role: 'participant', must_change_password: true };
+
+    await mountAndLogin();
+
+    expect(push).toHaveBeenCalledWith('/');
+    expect(push).not.toHaveBeenCalledWith('/change-password');
   });
 });

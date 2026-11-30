@@ -58,13 +58,22 @@ describe('TeacherWizardShell', () => {
     expect(wrapper.find('.wizard-identity').text()).toBe('Feri Lee · Guru');
     expect(wrapper.find('.wizard-profile strong').text()).toBe('Feri Lee');
 
-    const buttons = wrapper.findAll('.wizard-topbar-btn');
-    await buttons[0].trigger('click');
-    await buttons[1].trigger('click');
+    const topbarItems = wrapper.findAll('.wizard-topbar-btn');
+    const backButton = topbarItems.find((item) => item.text() === 'Kembali ke beranda');
+    const logoutButton = topbarItems.find((item) => item.text() === 'Keluar (logout)');
+    await backButton?.trigger('click');
+    await logoutButton?.trigger('click');
     expect(wrapper.emitted('back')).toHaveLength(1);
     expect(wrapper.emitted('logout')).toHaveLength(1);
 
     await wrapper.find('.wizard-sidebar-footer button').trigger('click');
     expect(wrapper.emitted('feedback')).toHaveLength(1);
+  });
+
+  it('menyediakan tautan Ganti Sandi sukarela di topbar', () => {
+    const wrapper = mountShell();
+    const link = wrapper.findAll('.wizard-topbar-btn').find((item) => item.text() === 'Ganti Sandi');
+    expect(link).toBeDefined();
+    expect(link?.element.tagName).toBe('A');
   });
 });

@@ -4,6 +4,7 @@
       <span v-if="identityLabel" class="wizard-identity" :title="`Masuk sebagai ${props.displayName}`">{{ identityLabel }}</span>
       <span class="wizard-badge">RUAS · GURU</span>
       <span class="wizard-topbar-spacer"></span>
+      <router-link to="/change-password" class="wizard-topbar-btn">Ganti Sandi</router-link>
       <button class="wizard-topbar-btn" type="button" @click="emit('back')">Kembali ke beranda</button>
       <button class="wizard-topbar-btn" type="button" @click="emit('logout')">Keluar (logout)</button>
     </div>
@@ -124,7 +125,7 @@ const activeStepDef = computed(() => props.steps[activeIndex.value]);
 .wizard-identity { padding: 7px 12px; border: 1px solid #d0d5dd; border-radius: 999px; color: #101828; background: #fff; font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .wizard-badge { padding: 6px 10px; border-radius: 999px; color: #1849a9; background: #eff8ff; font-size: .65rem; font-weight: 800; letter-spacing: .08em; white-space: nowrap; }
 .wizard-topbar-spacer { flex: 1; }
-.wizard-topbar-btn { padding: 8px 14px; border: 1px solid #d0d5dd; border-radius: 999px; color: #101828; background: #fff; font: inherit; font-size: .72rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.wizard-topbar-btn { padding: 8px 14px; border: 1px solid #d0d5dd; border-radius: 999px; color: #101828; background: #fff; font: inherit; font-size: .72rem; font-weight: 700; white-space: nowrap; cursor: pointer; text-decoration: none; }
 .wizard-topbar-btn:hover { border-color: #b2ddff; color: #1849a9; background: #eff8ff; }
 .wizard-topbar-btn:focus-visible, .wizard-step:focus-visible, .wizard-sidebar-footer button:focus-visible, .wizard-sidebar-footer a:focus-visible { outline: 2px solid #175cd3; outline-offset: 2px; }
 

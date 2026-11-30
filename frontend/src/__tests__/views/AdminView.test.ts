@@ -83,8 +83,8 @@ describe('AdminView tanpa formulir login khusus', () => {
     expect(wrapper.find('.login-card').exists()).toBe(false);
   });
 
-  it('memantul ke /auth juga bila jembatan meminta ganti sandi wajib', async () => {
-    adminLoginFromSession.mockResolvedValue({ status: 'password-change-required', message: 'Ganti sandi awal terlebih dahulu.' });
+  it('memantul ke /auth juga bila jembatan sesi gagal (error)', async () => {
+    adminLoginFromSession.mockResolvedValue({ status: 'error', message: 'Tidak dapat terhubung ke server.' });
 
     mount(AdminView, { shallow: true });
     await flushPromises();
@@ -125,5 +125,16 @@ describe('AdminView tanpa formulir login khusus', () => {
 
     expect(adminLoginFromSession).not.toHaveBeenCalled();
     expect(wrapper.find('.session-identity').text()).toContain('Admin Satu');
+  });
+
+  it('menyediakan pintu sukarela Ganti Sandi menuju /change-password di area pengguna', async () => {
+    fetchAdminAuthStatus.mockResolvedValue({ enabled: true, session: adminSession });
+
+    const wrapper = mount(AdminView, { shallow: true });
+    await flushPromises();
+
+    const link = wrapper.find('router-link[to="/change-password"]');
+    expect(link.exists()).toBe(true);
+    expect(link.text()).toContain('Ganti Sandi');
   });
 });

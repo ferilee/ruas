@@ -249,7 +249,7 @@ async function login() {
       return;
     }
 
-    const data = await res.json() as { token: string; role?: 'admin' | 'editor' | 'participant'; must_change_password?: boolean; admin_token?: string };
+    const data = await res.json() as { token: string; role?: 'admin' | 'editor' | 'participant'; admin_token?: string };
     sessionStorage.setItem('auth_token', data.token);
     // Login admin bawaan (env-admin) menerima token ruang kerja langsung
     // dari server bersama respons ini; simpan agar /admin terbuka tanpa
@@ -257,14 +257,9 @@ async function login() {
     if (data.admin_token) sessionStorage.setItem('admin_token', data.admin_token);
     // Tujuan kembali (mis. /admin yang memantul ke sini) hanya berlaku
     // untuk login ini; selalu konsumsi agar tidak basi.
+    // Tidak ada lagi pengalihan paksa ke ganti sandi: semua akun langsung
+    // masuk dengan sandi yang berlaku; ganti sandi bersifat sukarela.
     const returnDestination = consumeAuthReturnDestination();
-    if (data.must_change_password) {
-      if (data.role === 'admin' || data.role === 'editor') {
-        sessionStorage.setItem('ruas_after_password_change', returnDestination ?? '/admin');
-      }
-      await router.push('/change-password');
-      return;
-    }
     if (data.admin_token) {
       await router.push(returnDestination ?? '/admin');
       return;

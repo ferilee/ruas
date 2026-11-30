@@ -42,6 +42,12 @@
           <strong>Data tersimpan ke database.</strong>
           <span>Anda dapat memperbaruinya dari halaman ini kapan saja.</span>
         </div>
+
+        <div v-if="!isDemo" class="account-security">
+          <strong>Keamanan akun</strong>
+          <span>Ganti sandi Anda kapan saja — tidak ada kewajiban, sepenuhnya sukarela.</span>
+          <router-link to="/change-password" class="change-password-link">Ganti Sandi</router-link>
+        </div>
       </section>
 
       <section class="profile-card" aria-labelledby="profile-title">
@@ -367,6 +373,39 @@ onMounted(() => { void loadProfile(); });
 .session-note strong {
   color: #536a7d;
   font-weight: 600;
+}
+
+.account-security {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid #edf1f4;
+  color: #8a98a5;
+  font-size: 0.73rem;
+}
+
+.account-security strong {
+  color: #536a7d;
+  font-weight: 600;
+}
+
+.change-password-link {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 8px 14px;
+  border: 1px solid #c9d9ee;
+  border-radius: 9px;
+  color: #2c5da8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.change-password-link:hover {
+  border-color: #8db1e2;
+  background: #f2f7ff;
 }
 
 .profile-card {
