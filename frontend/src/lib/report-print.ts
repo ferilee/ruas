@@ -4,6 +4,10 @@
 // antara mode admin dan mode guru.
 export type ReportPrintMode = 'questions' | 'students';
 
+// Format berkas ekspor laporan dari menu yang sama: 'pdf' memakai dialog
+// cetak browser seperti sebelumnya, 'excel' menghasilkan berkas .xlsx.
+export type ReportExportFormat = 'pdf' | 'excel';
+
 export function reportPrintHeading(mode: ReportPrintMode): string {
   return mode === 'questions' ? 'Analisis per Soal' : 'Hasil Siswa';
 }

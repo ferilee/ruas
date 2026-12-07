@@ -7,7 +7,7 @@
     <template v-if="props.simple">
       <div class="simple-report-header">
         <div><span class="eyebrow">HASIL ASESMEN</span><h2>Laporan sederhana</h2><p>Pilih topik dan kelas untuk melihat hasil siswa.</p></div>
-        <div class="toolbar-actions"><button class="secondary-btn" type="button" :disabled="loading" @click="loadReport">Muat ulang</button><ReportExportMenu variant="light" :disabled="loading || (questionStatistics.length === 0 && rows.length === 0)" :questions-disabled="loading || questionStatistics.length === 0" :students-disabled="loading || rows.length === 0" @select="exportPdf" /></div>
+        <div class="toolbar-actions"><button class="secondary-btn" type="button" :disabled="loading" @click="loadReport">Muat ulang</button><ReportExportMenu variant="light" :disabled="loading || (questionStatistics.length === 0 && rows.length === 0)" :questions-disabled="loading || questionStatistics.length === 0" :students-disabled="loading || rows.length === 0" @select="handleExport" /></div>
       </div>
 
       <section class="simple-report-filters">
@@ -26,7 +26,7 @@
         <div class="simple-report-results-heading"><div><strong>2. Lihat hasil siswa</strong><span>Klik nama siswa untuk melihat detail jawabannya.</span></div><span v-if="realtimeRefreshing" class="filter-live-status">Memperbarui…</span></div>
         <p v-if="errorMessage" class="error-text">{{ errorMessage }}</p>
         <div v-if="loading" class="panel-empty">Memuat laporan...</div>
-        <div v-else-if="rows.length === 0" class="panel-empty">Belum ada hasil asesmen sesuai pilihan. Unduh PDF aktif setelah ada hasil.</div>
+        <div v-else-if="rows.length === 0" class="panel-empty">Belum ada hasil asesmen sesuai pilihan. Unduh laporan aktif setelah ada hasil.</div>
         <div v-else class="simple-report-list">
           <button v-for="group in reportGroups" :key="group.key" type="button" class="simple-report-row" @click="openDetail(group.official.attempt_id)">
             <span class="simple-report-student"><strong>{{ group.official.participant_name }}</strong><small>{{ group.official.subject_label }} · {{ group.official.topic_label || 'Semua topik' }}</small></span>
@@ -71,7 +71,7 @@
       </div>
       <div class="toolbar-actions">
         <button class="secondary-btn" type="button" :disabled="loading" @click="loadReport">Muat ulang</button>
-        <ReportExportMenu variant="light" :disabled="loading || (questionStatistics.length === 0 && rows.length === 0)" :questions-disabled="loading || questionStatistics.length === 0" :students-disabled="loading || rows.length === 0" @select="exportPdf" />
+        <ReportExportMenu variant="light" :disabled="loading || (questionStatistics.length === 0 && rows.length === 0)" :questions-disabled="loading || questionStatistics.length === 0" :students-disabled="loading || rows.length === 0" @select="handleExport" />
         <button v-if="props.canReset" class="danger-btn" type="button" :disabled="resetting || resetCount === 0" @click="openResetConfirmation">{{ resetting ? 'Mereset...' : `Reset hasil (${resetCount})` }}</button>
       </div>
     </div>
@@ -366,7 +366,8 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import MathText from '@/components/MathText.vue';
 import ReportExportMenu from '@/components/ReportExportMenu.vue';
 import RuasSelect from '@/components/RuasSelect.vue';
-import { formatReportPrintDate, reportPrintBrand, reportPrintContext, reportPrintDocumentTitle, reportPrintHeading, type ReportPrintMode } from '@/lib/report-print';
+import { formatReportPrintDate, reportPrintBrand, reportPrintContext, reportPrintDocumentTitle, reportPrintHeading, type ReportExportFormat, type ReportPrintMode } from '@/lib/report-print';
+import { downloadReportExcel } from '@/lib/report-excel';
 import { latestReportTopicId, readStoredReportContext, resolveReportContext, storeReportContext } from '@/lib/report-context';
 import type { AdminReportClassStatistic, AdminReportDetail, AdminReportFilters, AdminReportPendingParticipant, AdminReportQuestionStatistic, AdminReportQuestionStatus, AdminReportRow, AdminReportSummary, AdminTopic, CurriculumData } from '@/types';
 import { ADMIN_REALTIME_EVENT, type AdminRealtimeEvent } from '@/lib/admin-realtime';
@@ -630,6 +631,26 @@ function openReportGroup(group: (typeof reportGroups.value)[number]) {
     return;
   }
   expandedGroups[group.key] = !expandedGroups[group.key];
+}
+
+function handleExport(mode: ReportPrintMode, format: ReportExportFormat = 'pdf') {
+  if (format === 'excel') {
+    void exportExcel(mode);
+    return;
+  }
+  void exportPdf(mode);
+}
+
+async function exportExcel(mode: ReportPrintMode) {
+  if (mode === 'questions' && questionStatistics.value.length === 0) return;
+  if (mode === 'students' && rows.value.length === 0) return;
+  await downloadReportExcel({
+    mode,
+    schoolName: schoolName.value,
+    questionStatistics: questionStatistics.value,
+    studentRows: reportGroups.value.map((group) => group.official),
+    statusLabel,
+  });
 }
 
 async function exportPdf(mode: ReportPrintMode) {

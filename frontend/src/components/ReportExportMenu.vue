@@ -1,14 +1,22 @@
 <template>
   <div ref="menuRef" :class="['export-menu', `export-menu--${props.variant}`]">
     <button type="button" class="export-menu-trigger" aria-haspopup="menu" :aria-controls="menuId" :aria-expanded="menuOpen" :disabled="props.disabled" @click="toggleMenu">{{ props.label }} <span aria-hidden="true">▾</span></button>
-    <div v-if="menuOpen" :id="menuId" class="export-menu-panel" role="menu" aria-label="Pilihan ekspor PDF">
-      <button type="button" class="export-menu-item" role="menuitem" :disabled="props.questionsDisabled" :title="props.questionsDisabled ? props.questionsReason : undefined" @click="selectMode('questions')">
+    <div v-if="menuOpen" :id="menuId" class="export-menu-panel" role="menu" aria-label="Pilihan ekspor">
+      <button type="button" class="export-menu-item" role="menuitem" :disabled="props.questionsDisabled" :title="props.questionsDisabled ? props.questionsReason : undefined" @click="selectExport('questions', 'pdf')">
         <strong>PDF Analisis per Soal</strong>
         <small>Tabel persentase benar untuk semua soal sesuai filter.</small>
       </button>
-      <button type="button" class="export-menu-item" role="menuitem" :disabled="props.studentsDisabled" :title="props.studentsDisabled ? props.studentsReason : undefined" @click="selectMode('students')">
+      <button type="button" class="export-menu-item" role="menuitem" :disabled="props.studentsDisabled" :title="props.studentsDisabled ? props.studentsReason : undefined" @click="selectExport('students', 'pdf')">
         <strong>PDF Hasil Siswa</strong>
         <small>Daftar nilai resmi setiap siswa sesuai filter.</small>
+      </button>
+      <button type="button" class="export-menu-item" role="menuitem" :disabled="props.questionsDisabled" :title="props.questionsDisabled ? props.questionsReason : undefined" @click="selectExport('questions', 'excel')">
+        <strong>Excel Analisis per Soal</strong>
+        <small>Tabel persentase benar untuk semua soal sesuai filter, dalam format Excel (.xlsx).</small>
+      </button>
+      <button type="button" class="export-menu-item" role="menuitem" :disabled="props.studentsDisabled" :title="props.studentsDisabled ? props.studentsReason : undefined" @click="selectExport('students', 'excel')">
+        <strong>Excel Hasil Siswa</strong>
+        <small>Daftar nilai resmi setiap siswa sesuai filter, dalam format Excel (.xlsx).</small>
       </button>
     </div>
   </div>
@@ -16,7 +24,7 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, useId } from 'vue';
-import type { ReportPrintMode } from '@/lib/report-print';
+import type { ReportExportFormat, ReportPrintMode } from '@/lib/report-print';
 
 const props = withDefaults(defineProps<{
   disabled?: boolean;
@@ -33,10 +41,10 @@ const props = withDefaults(defineProps<{
   questionsReason: 'Belum ada analisis per soal untuk diunduh',
   studentsReason: 'Belum ada hasil untuk diunduh',
   variant: 'light',
-  label: 'Unduh PDF',
+  label: 'Unduh',
 });
 
-const emit = defineEmits<{ select: [mode: ReportPrintMode] }>();
+const emit = defineEmits<{ select: [mode: ReportPrintMode, format: ReportExportFormat] }>();
 
 const menuId = useId();
 const menuOpen = ref(false);
@@ -50,9 +58,9 @@ function closeMenu() {
   menuOpen.value = false;
 }
 
-function selectMode(mode: ReportPrintMode) {
+function selectExport(mode: ReportPrintMode, format: ReportExportFormat) {
   closeMenu();
-  emit('select', mode);
+  emit('select', mode, format);
 }
 
 function onDocumentClick(event: MouseEvent) {
