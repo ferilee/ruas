@@ -338,4 +338,37 @@ describe('ReportsPanel', () => {
     expect(lastReportFilters().topic_id).toBeUndefined();
     expect(localStorage.getItem('ruas_teacher_report_context:admin')).toBeNull();
   });
+
+  it('admin: kartu analisis per soal bisa dilipat dan dibuka lagi dari tombol di kepalanya', async () => {
+    const wrapper = mount(ReportsPanel, { props: { simple: false, canReset: false, username: 'admin' } });
+    await flushPromises();
+
+    const panel = wrapper.get('.question-statistics-panel');
+    const toggle = panel.get('.panel-heading .filter-toggle');
+    const wrap = panel.get('.class-statistics-wrap');
+
+    // Terbuka secara default: tabel tampil utuh, tombol menawarkan Sembunyikan.
+    expect((wrap.element as HTMLElement).style.display).not.toBe('none');
+    expect(panel.findAll('.question-statistics-table tbody tr').length).toBeGreaterThan(10);
+    expect(toggle.text()).toContain('Sembunyikan');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+    expect(panel.classes()).not.toContain('collapsed');
+
+    await toggle.trigger('click');
+
+    // Terlipat: tabel tersembunyi, judul + keterangan kartu tetap tampil.
+    expect((wrap.element as HTMLElement).style.display).toBe('none');
+    expect(panel.get('.panel-heading h3').text()).toBe('Analisis per soal (semua siswa)');
+    expect(toggle.text()).toContain('Tampilkan');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect(panel.classes()).toContain('collapsed');
+
+    await toggle.trigger('click');
+
+    // Dibuka lagi: tabel kembali tampil seperti semula.
+    expect((wrap.element as HTMLElement).style.display).not.toBe('none');
+    expect(toggle.text()).toContain('Sembunyikan');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+    expect(panel.classes()).not.toContain('collapsed');
+  });
 });
