@@ -1,5 +1,28 @@
 <template>
   <div class="home-view">
+    <section v-if="!openSessionsScanning && openSessions.length > 0" class="live-sessions" aria-labelledby="live-sessions-title">
+      <div class="live-sessions-heading">
+        <span class="live-sessions-kicker">SESI AKTIF</span>
+        <h2 id="live-sessions-title">Sedang Berlangsung</h2>
+      </div>
+      <div class="live-sessions-list">
+        <button
+          v-for="session in openSessions"
+          :key="`${session.subject_id}-${session.topic.id}`"
+          type="button"
+          class="live-session-item"
+          @click="openSubjectTopics(session.subject_id)"
+        >
+          <span class="live-session-icon" aria-hidden="true">▶</span>
+          <span class="live-session-copy">
+            <strong>{{ session.topic.label }}</strong>
+            <small>{{ session.subject_label }}<template v-if="session.topic.class_label"> · {{ session.topic.class_label }}</template></small>
+          </span>
+          <span class="live-session-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+    </section>
+
     <section class="selection-card" aria-labelledby="selection-title">
       <div class="selection-icon" aria-hidden="true">
         <svg viewBox="0 0 48 48">
@@ -90,10 +113,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { fetchAssessmentSchedule, fetchCurriculum, fetchParticipantProfile, fetchSchoolName, fetchSimakHandoffUrl } from '@/api/client';
+import { fetchAssessmentSchedule, fetchCurriculum, fetchParticipantProfile, fetchSchoolName, fetchTopics, fetchSimakHandoffUrl } from '@/api/client';
 import { assessmentTitle } from '@/lib/school-title';
+import { topicStateFromSchedule } from '@/lib/topic-state';
 import RuasSelect from '@/components/RuasSelect.vue';
-import type { AssessmentSchedule, CurriculumData, ParticipantProfile } from '@/types';
+import type { AssessmentSchedule, CurriculumData, ParticipantProfile, Topic } from '@/types';
 
 const router = useRouter();
 const schoolName = ref<string | null>(null);
@@ -113,6 +137,16 @@ const scheduleLoading = ref(true);
 const scheduleError = ref<string | null>(null);
 const scheduleRemainingSeconds = ref(0);
 let scheduleTimer: ReturnType<typeof setInterval> | undefined;
+
+interface OpenSession {
+  subject_id: number;
+  subject_label: string;
+  topic: Topic;
+}
+
+const openSessions = ref<OpenSession[]>([]);
+const openSessionsScanning = ref(true);
+let openSessionsScanId = 0;
 
 const canStart = computed(() => schedule.value?.is_open === true && scheduleRemainingSeconds.value === 0);
 const classOptions = computed(() => curriculum.value.classes.map((item) => ({ value: item.id, label: `${item.label} · ${item.academic_year}` })));
@@ -173,6 +207,49 @@ async function loadSchoolName() {
 
 async function loadData() {
   await Promise.all([loadCurriculum(), loadSchedule(), loadSchoolName()]);
+  if (assignmentLocked.value) {
+    const profile = participantProfile.value;
+    if (profile?.subject_id) {
+      void scanOpenSessions([{ id: profile.subject_id, label: profile.subject_label }]);
+    } else {
+      openSessionsScanning.value = false;
+    }
+  }
+}
+
+// Seksi "Sedang Berlangsung" lintas mapel: pindai topik dari seluruh mapel
+// yang tersedia bagi murid dan kumpulkan yang keadaannya 'open' dengan
+// klasifikasi yang sama persis seperti halaman topik (lib/topic-state).
+// Pemindaian berjalan di latar — formulir pilihan tetap bisa dipakai — dan
+// kegagalan ambil data per mapel/topik dilewati diam-diam.
+async function scanOpenSessions(subjects: { id: number; label: string }[]) {
+  const scanId = ++openSessionsScanId;
+  openSessionsScanning.value = true;
+  const perSubject = await Promise.all(subjects.map(async (subject) => {
+    let topics: Topic[];
+    try {
+      topics = await fetchTopics(subject.id);
+    } catch {
+      return [] as OpenSession[];
+    }
+    const openTopics = await Promise.all(topics.map(async (topic) => {
+      try {
+        return topicStateFromSchedule(await fetchAssessmentSchedule(topic.id)) === 'open' ? topic : null;
+      } catch {
+        return null;
+      }
+    }));
+    return openTopics
+      .filter((topic): topic is Topic => topic !== null)
+      .map((topic) => ({ subject_id: subject.id, subject_label: subject.label, topic }));
+  }));
+  if (scanId !== openSessionsScanId) return;
+  openSessions.value = perSubject.flat();
+  openSessionsScanning.value = false;
+}
+
+function openSubjectTopics(subjectId: number) {
+  router.push(`/topics/${subjectId}`);
 }
 
 function formatStartAt(value: string | null) {
@@ -219,6 +296,10 @@ function chooseFirstSubject() {
 }
 
 watch([selectedClassId, selectedAssessmentTypeId], chooseFirstSubject);
+watch(filteredSubjects, (subjects) => {
+  if (assignmentLocked.value) return;
+  void scanOpenSessions(subjects);
+});
 watch(selectedSubjectId, (subjectId) => {
   if (subjectId) void loadSchedule(Number(subjectId));
 });
@@ -428,6 +509,69 @@ onUnmounted(() => {
   font-size: 0.68rem;
   box-shadow: 0 3px 8px rgba(21, 64, 100, 0.1);
 }
+
+.live-sessions {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 520px);
+  margin-bottom: 14px;
+  padding: 16px 18px 18px;
+  border: 1px solid rgba(255, 255, 255, .82);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .72);
+  box-shadow: 8px 10px 18px rgba(133, 159, 207, .12), inset 2px 2px 8px rgba(255, 255, 255, .65);
+}
+
+.live-sessions-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+
+.live-sessions-kicker {
+  color: #21815e;
+  font-size: .66rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.live-sessions-heading h2 {
+  color: #10265e;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.live-sessions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.live-session-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, .9);
+  border-radius: 14px;
+  color: #244978;
+  background: rgba(255, 255, 255, .85);
+  box-shadow: 4px 6px 14px rgba(118, 146, 197, .12);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+
+.live-session-item:hover { border-color: rgba(33, 129, 94, .45); background: rgba(255, 255, 255, .97); transform: translateY(-1px); }
+.live-session-icon { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 50%; color: #fff; background: #21815e; font-size: .62rem; }
+.live-session-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.live-session-copy strong { color: #203d75; font-size: .84rem; }
+.live-session-copy small { color: #66809e; font-size: .7rem; }
+.live-session-arrow { color: #21815e; font-size: 1.1rem; }
 
 .simak-link {
   position: relative;

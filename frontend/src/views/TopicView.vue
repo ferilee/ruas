@@ -74,6 +74,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { fetchAssessmentSchedule, fetchExamAttemptAvailability, fetchParticipantProfile, fetchTopics, fetchSubjects, getTopicAccessToken, verifyTopicAccess } from '@/api/client';
+import { topicStateFromSchedule, topicStateRank, type TopicState } from '@/lib/topic-state';
 import type { AssessmentSchedule, ExamAttemptAvailability, Topic } from '@/types';
 
 const route = useRoute();
@@ -98,8 +99,6 @@ const isDemoAccount = ref(false);
 const DEMO_TOPIC_TOKEN = 'DEMORUAS';
 let scheduleTimer: ReturnType<typeof setInterval> | undefined;
 
-type TopicState = 'open' | 'upcoming' | 'disabled' | 'ended';
-
 interface TopicSection {
   key: string;
   kicker: string;
@@ -109,18 +108,7 @@ interface TopicSection {
 }
 
 function topicState(topicId: number): TopicState {
-  const item = topicSchedule(topicId);
-  if (!item || item.state === 'open') return 'open';
-  if (item.state === 'upcoming') return 'upcoming';
-  if (item.state === 'disabled') return 'disabled';
-  return 'ended';
-}
-
-function topicStateRank(state: TopicState): number {
-  if (state === 'upcoming') return 0;
-  if (state === 'disabled') return 1;
-  if (state === 'ended') return 2;
-  return 3;
+  return topicStateFromSchedule(topicSchedule(topicId));
 }
 
 const topicSections = computed<TopicSection[]>(() => {
