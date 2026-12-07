@@ -14,19 +14,27 @@
     <template v-if="!detail">
       <div v-if="loading" class="panel-empty">Memuat antrean penilaian...</div>
       <div v-else-if="queue.length === 0" class="panel-empty">Tidak ada jawaban uraian yang menunggu penilaian. Semua hasil sudah final.</div>
-      <div v-else class="grading-queue">
-        <button v-for="row in queue" :key="row.attempt_id" type="button" class="grading-queue-row" @click="openDetail(row.attempt_id)">
-          <span class="grading-queue-student">
-            <strong>{{ row.participant_name }}</strong>
-            <small>{{ row.participant_code }} · {{ row.class_label || 'Tanpa kelas' }}</small>
-            <small>{{ row.subject_label }} · {{ row.topic_label || 'Tanpa topik' }}</small>
-          </span>
-          <span class="grading-queue-meta">
-            <span class="grading-pending-badge">{{ row.grading_pending_count }} uraian menunggu</span>
-            <small>Selesai {{ formatDateTime(row.completed_at) }} · Skor sementara {{ row.final_score }}</small>
-          </span>
-          <span class="grading-queue-arrow" aria-hidden="true">→</span>
-        </button>
+      <div v-else class="grading-list">
+        <div class="grading-filter">
+          <label class="grading-filter-label">Kelas
+            <RuasSelect v-model="selectedClass" :options="classOptions" aria-label="Filter kelas penilaian" />
+          </label>
+          <p class="grading-summary">{{ summaryText }}</p>
+        </div>
+        <div class="grading-queue">
+          <button v-for="row in filteredQueue" :key="row.attempt_id" type="button" class="grading-queue-row" @click="openDetail(row.attempt_id)">
+            <span class="grading-queue-student">
+              <strong>{{ row.participant_name }}</strong>
+              <small>{{ row.participant_code }} · {{ row.class_label || 'Tanpa kelas' }}</small>
+              <small>{{ row.subject_label }} · {{ row.topic_label || 'Tanpa topik' }}</small>
+            </span>
+            <span class="grading-queue-meta">
+              <span class="grading-pending-badge">{{ row.grading_pending_count }} uraian menunggu</span>
+              <small>Selesai {{ formatDateTime(row.completed_at) }} · Skor sementara {{ row.final_score }}</small>
+            </span>
+            <span class="grading-queue-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
       </div>
     </template>
 
@@ -73,12 +81,17 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import MathText from '@/components/MathText.vue';
+import RuasSelect, { type RuasSelectOption } from '@/components/RuasSelect.vue';
 import { fetchGradingDetail, fetchGradingQueue, gradeEssayAnswer } from '@/api/client';
 import type { GradingDetail, GradingEssayAnswer, GradingQueueRow } from '@/types';
 
+const SEMUA_KELAS = '__semua-kelas__';
+const TANPA_KELAS = '__tanpa-kelas__';
+
 const queue = ref<GradingQueueRow[]>([]);
+const selectedClass = ref<string>(SEMUA_KELAS);
 const detail = ref<GradingDetail | null>(null);
 const currentScore = ref(0);
 const scoreInputs = reactive<Record<number, number | undefined>>({});
@@ -87,11 +100,52 @@ const savingAnswerId = ref<number | null>(null);
 const savedAnswerId = ref<number | null>(null);
 const errorMessage = ref('');
 
+function classKeyOf(row: GradingQueueRow) {
+  return row.class_label ? row.class_label : TANPA_KELAS;
+}
+
+const totalPendingCount = computed(() => queue.value.reduce((sum, row) => sum + row.grading_pending_count, 0));
+
+const classOptions = computed<RuasSelectOption[]>(() => {
+  const totals = new Map<string, number>();
+  for (const row of queue.value) {
+    const key = classKeyOf(row);
+    totals.set(key, (totals.get(key) ?? 0) + row.grading_pending_count);
+  }
+  const options: RuasSelectOption[] = [
+    { value: SEMUA_KELAS, label: `Semua kelas — ${totalPendingCount.value} jawaban` },
+  ];
+  const labels = [...totals.keys()]
+    .filter((key) => key !== TANPA_KELAS)
+    .sort((a, b) => a.localeCompare(b, 'id-ID'));
+  for (const label of labels) {
+    options.push({ value: label, label: `${label} — ${totals.get(label) ?? 0} jawaban` });
+  }
+  if (totals.has(TANPA_KELAS)) {
+    options.push({ value: TANPA_KELAS, label: `Tanpa kelas — ${totals.get(TANPA_KELAS) ?? 0} jawaban` });
+  }
+  return options;
+});
+
+const filteredQueue = computed(() => (selectedClass.value === SEMUA_KELAS
+  ? queue.value
+  : queue.value.filter((row) => classKeyOf(row) === selectedClass.value)));
+
+const summaryText = computed(() => {
+  const pending = filteredQueue.value.reduce((sum, row) => sum + row.grading_pending_count, 0);
+  return `${pending} jawaban belum dikoreksi dari ${filteredQueue.value.length} murid`;
+});
+
 async function loadQueue() {
   loading.value = true;
   errorMessage.value = '';
   try {
     queue.value = await fetchGradingQueue();
+    // Pilihan kelas dipertahankan lintas muat ulang selama kelasnya masih ada
+    // di antrean baru; kelas yang sudah tuntas mengembalikan pilihan ke semua.
+    if (selectedClass.value !== SEMUA_KELAS && !queue.value.some((row) => classKeyOf(row) === selectedClass.value)) {
+      selectedClass.value = SEMUA_KELAS;
+    }
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : 'Gagal memuat antrean penilaian.';
   } finally {
@@ -168,6 +222,10 @@ onMounted(() => {
 .grading-header .eyebrow { color: #7350c7; }
 .grading-header .secondary-btn { flex: 0 0 auto; border: 1px solid #cbd9e8; color: #365678; background: #fff; }
 .panel-empty { padding: 28px; border: 1px dashed #cbd9e8; border-radius: 14px; color: #66788e; background: #fff; text-align: center; font-size: .86rem; }
+.grading-list { display: flex; flex-direction: column; gap: 12px; }
+.grading-filter { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border: 1px solid #dce7f4; border-radius: 14px; background: #fff; }
+.grading-filter-label { display: flex; flex-direction: column; gap: 6px; max-width: 400px; color: #365678; font-size: .78rem; font-weight: 700; }
+.grading-summary { margin: 0; color: #66788e; font-size: .84rem; }
 .grading-queue { display: flex; flex-direction: column; gap: 10px; }
 .grading-queue-row { display: flex; align-items: center; gap: 16px; width: 100%; padding: 16px 18px; border: 1px solid #dce7f4; border-radius: 14px; color: #1d3557; background: #fff; font: inherit; text-align: left; cursor: pointer; }
 .grading-queue-row:hover { border-color: #9db9d8; }
