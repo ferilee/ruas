@@ -41,17 +41,17 @@
 
     <template v-else>
       <div class="topic-groups">
-        <section v-for="group in topicGroups" :key="group.key" class="topic-group">
+        <section v-for="section in topicSections" :key="section.key" class="topic-group">
           <div class="topic-group-heading">
             <div>
-              <span class="topic-group-kicker">KATEGORI KELAS</span>
-              <h2>{{ group.label }}</h2>
+              <span class="topic-group-kicker">{{ section.kicker }}</span>
+              <h2>{{ section.label }}</h2>
             </div>
-            <span class="topic-group-count">{{ group.topics.length }} topik</span>
+            <span class="topic-group-count">{{ section.topics.length }} topik</span>
           </div>
           <div class="topic-list">
             <button
-              v-for="topic in group.topics"
+              v-for="topic in section.topics"
               :key="topic.id"
               class="topic-card"
               type="button"
@@ -60,7 +60,7 @@
               :tabindex="canEnterTopic(topic) ? 0 : -1"
               @click="handleTopicClick(topic)"
             >
-              <span class="topic-label"><span>{{ topic.label }} <span class="topic-count">({{ topic.question_count }})</span></span><small class="topic-attempts"><span v-if="topic.requires_token && !hasTopicAccess(topic.id)" class="topic-lock-label">🔒 Token diperlukan · </span>{{ scheduleLabel(topic.id) }} · {{ attemptsLabel(topic.id) }}</small></span>
+              <span class="topic-label"><span>{{ topic.label }} <span class="topic-count">({{ topic.question_count }})</span></span><small v-if="section.showClassLabel" class="topic-origin-class">{{ topic.class_label || 'Semua kelas' }}</small><small class="topic-attempts"><span v-if="topic.requires_token && !hasTopicAccess(topic.id)" class="topic-lock-label">🔒 Token diperlukan · </span>{{ scheduleLabel(topic.id) }} · {{ attemptsLabel(topic.id) }}</small></span>
               <span class="topic-arrow">{{ topic.requires_token && !hasTopicAccess(topic.id) ? '🔐' : '→' }}</span>
             </button>
           </div>
@@ -98,7 +98,32 @@ const isDemoAccount = ref(false);
 const DEMO_TOPIC_TOKEN = 'DEMORUAS';
 let scheduleTimer: ReturnType<typeof setInterval> | undefined;
 
-const topicGroups = computed(() => {
+type TopicState = 'open' | 'upcoming' | 'disabled' | 'ended';
+
+interface TopicSection {
+  key: string;
+  kicker: string;
+  label: string;
+  topics: Topic[];
+  showClassLabel: boolean;
+}
+
+function topicState(topicId: number): TopicState {
+  const item = topicSchedule(topicId);
+  if (!item || item.state === 'open') return 'open';
+  if (item.state === 'upcoming') return 'upcoming';
+  if (item.state === 'disabled') return 'disabled';
+  return 'ended';
+}
+
+function topicStateRank(state: TopicState): number {
+  if (state === 'upcoming') return 0;
+  if (state === 'disabled') return 1;
+  if (state === 'ended') return 2;
+  return 3;
+}
+
+const topicSections = computed<TopicSection[]>(() => {
   const groups = new Map<string, { key: string; label: string; topics: Topic[] }>();
 
   for (const topic of topics.value) {
@@ -109,7 +134,43 @@ const topicGroups = computed(() => {
     groups.set(key, group);
   }
 
-  return Array.from(groups.values());
+  const classGroups = Array.from(groups.values());
+  const sections: TopicSection[] = [];
+
+  const openTopics: Topic[] = [];
+  for (const group of classGroups) {
+    for (const topic of group.topics) {
+      if (topicState(topic.id) === 'open') openTopics.push(topic);
+    }
+  }
+  if (openTopics.length > 0) {
+    sections.push({
+      key: 'sedang-berlangsung',
+      kicker: 'SESI AKTIF',
+      label: 'Sedang Berlangsung',
+      topics: openTopics,
+      showClassLabel: true,
+    });
+  }
+
+  for (const group of classGroups) {
+    const rest = group.topics
+      .map((topic, index) => ({ topic, index }))
+      .filter((entry) => topicState(entry.topic.id) !== 'open')
+      .sort((a, b) => topicStateRank(topicState(a.topic.id)) - topicStateRank(topicState(b.topic.id)) || a.index - b.index)
+      .map((entry) => entry.topic);
+    if (rest.length > 0) {
+      sections.push({
+        key: group.key,
+        kicker: 'KATEGORI KELAS',
+        label: group.label,
+        topics: rest,
+        showClassLabel: false,
+      });
+    }
+  }
+
+  return sections;
 });
 
 async function loadTopicsData() {
@@ -167,10 +228,10 @@ function canEnterTopic(topic: Topic) {
 }
 
 function scheduleLabel(topicId: number) {
-  const item = topicSchedule(topicId);
-  if (!item || item.state === 'open') return 'Sedang berlangsung';
-  if (item.state === 'upcoming') return `Akan datang · ${formatStartAt(item.start_at)}`;
-  if (item.state === 'disabled') return 'Dinonaktifkan';
+  const state = topicState(topicId);
+  if (state === 'open') return 'Sedang berlangsung';
+  if (state === 'upcoming') return `Akan datang · ${formatStartAt(topicSchedule(topicId)?.start_at ?? null)}`;
+  if (state === 'disabled') return 'Dinonaktifkan';
   return 'Sudah berakhir';
 }
 
@@ -566,6 +627,12 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.topic-origin-class {
+  color: #47619c;
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .topic-attempts {
