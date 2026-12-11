@@ -4,6 +4,7 @@
     <div class="orb orb-top-right" aria-hidden="true"></div>
     <div class="orb orb-bottom-left" aria-hidden="true"></div>
     <div class="orb orb-bottom-right" aria-hidden="true"></div>
+    <HexagonBackground :theme="resolvedTheme" />
 
     <div class="auth-utility-bar">
       <div class="auth-utility-links">
@@ -155,6 +156,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { fetchDemoAvailability, fetchParticipantProfile, loginAsDemo as requestDemoLogin, saveParticipantProfile } from '@/api/client';
 import { clearLegacyParticipantProfile, getLegacyParticipantProfile } from '@/lib/participant-profile';
 import { consumeAuthReturnDestination } from '@/lib/auth-redirect';
+import HexagonBackground from '@/components/HexagonBackground.vue';
 
 const router = useRouter();
 const username = ref('');
