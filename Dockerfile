@@ -1,29 +1,39 @@
-FROM oven/bun:1.3.14 AS builder
-WORKDIR /app
+# Dependensi dipasang di stage tersendiri yang hanya bergantung pada
+# package.json + bun.lock. Selama keduanya tidak berubah, stage ini
+# diambil dari cache build (workflow sudah memakai cache gha mode=max),
+# sehingga layer node_modules di image akhir identik dan tidak perlu
+# di-pull ulang di Arcane saat yang berubah hanya kode.
 
-# Copy all files
-COPY . .
-
-# Build frontend
+FROM oven/bun:1.3.14 AS frontend-deps
 WORKDIR /app/frontend
-RUN bun install --frozen-lockfile && bun run build
-
-# Install backend deps
-WORKDIR /app/backend
+COPY frontend/package.json frontend/bun.lock ./
 RUN bun install --frozen-lockfile
+
+FROM oven/bun:1.3.14 AS backend-deps
+WORKDIR /app/backend
+COPY backend/package.json backend/bun.lock ./
+RUN bun install --frozen-lockfile
+
+FROM oven/bun:1.3.14 AS frontend-build
+WORKDIR /app/frontend
+COPY --from=frontend-deps /app/frontend/node_modules ./node_modules
+COPY frontend/ ./
+RUN bun run build
 
 # ─── Runtime ───
 FROM oven/bun:1.3.14
 WORKDIR /app
 
-# Copy built frontend
-COPY --from=builder /app/frontend/dist ./frontend/dist
+# Kode backend dan node_modules-nya sebagai layer terpisah:
+# perubahan kode backend hanya menarik layer kode yang kecil.
+COPY backend/ ./backend/
+COPY --from=backend-deps /app/backend/node_modules ./backend/node_modules
 
-# Copy backend + node_modules
-COPY --from=builder /app/backend ./backend
+# Hasil build frontend (kecil, ~2,8 MB)
+COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 
-# Copy seed.json (optional, for seed command)
-COPY --from=builder /app/seed.json ./seed.json
+# seed.json (opsional, untuk perintah seed)
+COPY seed.json ./seed.json
 
 WORKDIR /app/backend
 EXPOSE 3000
